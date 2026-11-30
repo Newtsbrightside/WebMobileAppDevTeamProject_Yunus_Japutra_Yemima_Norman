@@ -2,7 +2,7 @@
 // left and right feet may need different sizes.
 //
 // The LLM call happens ONLY here, on the server. The web app and the phone call
-// POST /api/ai/fit-advice; they never see OPENROUTER_API_KEY.
+// POST /api/ai/fit-advice; they never see GEMINI_API_KEY or OPENROUTER_API_KEY.
 const express = require('express');
 const db = require('../database');
 const { authenticateToken } = require('../middleware/auth');
@@ -12,7 +12,8 @@ const { isValidSize, closestSize } = require('../lib/sizes');
 const router = express.Router();
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const MODEL = process.env.OPENROUTER_MODEL || 'anthropic/claude-haiku-5.5';
+const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'anthropic/claude-haiku-5.5';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const AI_TIMEOUT_MS = 20000; // a slow AI must not freeze the app
 const MAX_PICKS = 3;
 
@@ -63,35 +64,71 @@ function ruleBasedPicks(options, activity) {
     }));
 }
 
-async function askOpenRouter(messages) {
-  if (!process.env.OPENROUTER_API_KEY) {
-    throw new Error('OPENROUTER_API_KEY is not set on the server');
+async function askGemini(systemPrompt, userContent, signal) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': process.env.GEMINI_API_KEY
+    },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ role: 'user', parts: [{ text: userContent }] }],
+      generationConfig: {
+        temperature: 0.3,
+        maxOutputTokens: 600,
+        responseMimeType: 'application/json'
+      }
+    }),
+    signal
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error((data.error && data.error.message) || `Gemini answered ${response.status}`);
   }
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  return { text, model: GEMINI_MODEL };
+}
 
+async function askOpenRouter(systemPrompt, userContent, signal) {
+  const response = await fetch(OPENROUTER_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+      'Content-Type': 'application/json',
+      'X-Title': 'Finishline Fit Advisor'
+    },
+    body: JSON.stringify({
+      model: OPENROUTER_MODEL,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userContent }
+      ],
+      temperature: 0.3,
+      max_tokens: 600,
+      response_format: { type: 'json_object' }
+    }),
+    signal
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error((data.error && data.error.message) || `OpenRouter answered ${response.status}`);
+  }
+  return { text: data.choices?.[0]?.message?.content || '', model: data.model || OPENROUTER_MODEL };
+}
+
+async function askLlm(systemPrompt, userContent) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
   try {
-    const response = await fetch(OPENROUTER_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-        'Content-Type': 'application/json',
-        'X-Title': 'Finishline Fit Advisor'
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        messages,
-        temperature: 0.3,
-        max_tokens: 600,
-        response_format: { type: 'json_object' }
-      }),
-      signal: controller.signal
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error((data.error && data.error.message) || `OpenRouter answered ${response.status}`);
+    if (process.env.GEMINI_API_KEY) {
+      return await askGemini(systemPrompt, userContent, controller.signal);
     }
-    return { text: data.choices?.[0]?.message?.content || '', model: data.model || MODEL };
+    if (process.env.OPENROUTER_API_KEY) {
+      return await askOpenRouter(systemPrompt, userContent, controller.signal);
+    }
+    throw new Error('Neither GEMINI_API_KEY nor OPENROUTER_API_KEY is set on the server');
   } finally {
     clearTimeout(timer);
   }
@@ -142,10 +179,7 @@ router.post('/fit-advice', authenticateToken, async (req, res) => {
   };
 
   try {
-    const answer = await askOpenRouter([
-      { role: 'system', content: SYSTEM_PROMPT },
-      { role: 'user', content: JSON.stringify(request) }
-    ]);
+    const answer = await askLlm(SYSTEM_PROMPT, JSON.stringify(request));
     const advice = parseJson(answer.text);
 
     // Trust nothing: keep only shoes that are really in our list, with the server's sizes.
