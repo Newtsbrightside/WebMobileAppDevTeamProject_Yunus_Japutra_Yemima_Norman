@@ -17,8 +17,8 @@ flowchart LR
   end
 
   subgraph DataAI["Data & External AI"]
-    DB[("SQLite / libsql\nbackend/database.js\nusers, shoes, orders,\norder_items, messages")]
-    LLM["OpenRouter LLM API\n(Server-side only)\nFallback: ruleBasedPicks"]
+    DB[("SQLite / libsql (Turso)\nbackend/database.js\nusers, shoes, orders,\norder_items, messages")]
+    LLM["Google Gemini API\n(gemini-3-flash-preview)\nServer-side + 503 fallback"]
   end
 
   Web -->|"HTTPS + CORS\nAuthorization: Bearer JWT"| API
