@@ -77,8 +77,9 @@ async function askGemini(systemPrompt, userContent, signal) {
       contents: [{ role: 'user', parts: [{ text: userContent }] }],
       generationConfig: {
         temperature: 0.3,
-        maxOutputTokens: 1000,
-        responseMimeType: 'application/json'
+        maxOutputTokens: 1024,
+        responseMimeType: 'application/json',
+        thinkingConfig: { thinkingBudget: 0 }
       }
     }),
     signal
@@ -87,7 +88,8 @@ async function askGemini(systemPrompt, userContent, signal) {
   if (!response.ok) {
     throw new Error((data.error && data.error.message) || `Gemini answered ${response.status}`);
   }
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const parts = data.candidates?.[0]?.content?.parts || [];
+  const text = parts.filter(p => !p.thought).map(p => p.text || '').join('');
   return { text, model: GEMINI_MODEL };
 }
 
