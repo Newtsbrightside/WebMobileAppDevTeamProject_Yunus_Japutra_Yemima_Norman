@@ -43,6 +43,12 @@ as described below; split it into reviewed pull requests before merging):
   My orders only shows the user's own orders, admin status change appears on the phone, AI advisor
   result + fallback, expired token → login); `npx expo export` bundles iOS + Android;
   `expo-doctor` 20/20; `npm run lint` + `npm run build` pass.
+- **UAS Release Prep (Nov 30)**:
+  - Verified live Railway API (`/api/health`, `/api/shoes`, `/images/...`, `/api/auth/login`, `/api/orders/mine`, `/api/orders`, `POST/PUT/DELETE /api/shoes`, `/api/ai/fit-advice` 503 fallback).
+  - Updated `backend/server.js` default `CORS_ORIGINS` to include `https://newtsbrightside.github.io`, `http://localhost:4173`, and `http://localhost:8081`.
+  - Updated `mobile-app/.env` `EXPO_PUBLIC_API_URL` from LAN IP to the live Railway URL.
+  - Verified `npm run lint` (0 errors), `npm run build` (Vite), and `npx expo export --platform ios --platform android`.
+  - Added UAS submission artifacts in `docs/uas-submission/` (`RUBRIC_SELF_ASSESSMENT.md`, `ARCHITECTURE.md`, `SCREENSHOT_PROOF_GUIDE.md`, `generate_proof_docx.py`, `VIDEO_AND_DEMO_SCRIPT.md`).
 
 ## Next
 

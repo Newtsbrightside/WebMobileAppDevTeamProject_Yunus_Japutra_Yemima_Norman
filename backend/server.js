@@ -19,7 +19,7 @@ const PORT = process.env.PORT || 3000;
 // CORS_ORIGINS is a comma-separated list, e.g.
 // http://localhost:5173,https://newtsbrightside.github.io
 // The phone app is not a browser, so CORS does not affect it.
-const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173')
+const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:4173,http://localhost:8081,https://newtsbrightside.github.io')
   .split(',')
   .map(origin => origin.trim())
   .filter(Boolean);
