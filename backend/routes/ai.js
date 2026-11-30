@@ -13,7 +13,7 @@ const router = express.Router();
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'anthropic/claude-haiku-5.5';
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.0-flash';
 const AI_TIMEOUT_MS = 20000; // a slow AI must not freeze the app
 const MAX_PICKS = 3;
 
@@ -77,7 +77,7 @@ async function askGemini(systemPrompt, userContent, signal) {
       contents: [{ role: 'user', parts: [{ text: userContent }] }],
       generationConfig: {
         temperature: 0.3,
-        maxOutputTokens: 600,
+        maxOutputTokens: 1000,
         responseMimeType: 'application/json'
       }
     }),
